@@ -1,0 +1,9 @@
+# Tools for checking and building. Not needed to RUN the application.
+-r requirements.txt
+pytest
+ruff
+bandit
+mypy
+pip-audit
+pip-tools
+pyinstaller

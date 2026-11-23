@@ -1,0 +1,7 @@
+# ONLY for an existing, already-working installation that still uses the old mp.solutions hand API.
+# Needs Python 3.9 to 3.12. Migrate to requirements.txt + the model file (docs/MODEL_INSTALL.md) when you can.
+mediapipe==0.10.14
+opencv-contrib-python>=4.8,<4.12
+numpy>=1.23,<2.0
+pyautogui>=0.9.54,<1.0
+PySide6-Essentials>=6.5,<6.9

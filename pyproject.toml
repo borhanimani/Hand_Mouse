@@ -1,0 +1,43 @@
+[project]
+name = "handmouse"
+version = "1.2.0"
+description = "Control the mouse with your hand, using a webcam. Fully offline, hands only."
+readme = "README.md"
+requires-python = ">=3.10,<3.14"   # exercised here on 3.12 only; see docs/KNOWN_LIMITATIONS.md
+license = { file = "LICENSE" }
+authors = [{ name = "<Borhan>" }]
+dependencies = [
+  "mediapipe>=0.10.31,<0.11",
+  "opencv-contrib-python>=4.10",
+  "numpy>=1.26",
+  "pyautogui>=0.9.54,<1.0",
+]
+
+[project.optional-dependencies]
+graphics = ["PySide6-Essentials>=6.7,<7"]
+dev = ["pytest", "ruff", "bandit", "mypy", "pip-audit", "pip-tools", "pyinstaller"]
+
+[project.scripts]
+handmouse = "handmouse.__main__:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "S", "UP"]
+ignore = ["S101"]          # asserts are used for internal invariants
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "build", "dist"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true

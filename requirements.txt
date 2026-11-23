@@ -1,0 +1,8 @@
+# Direct dependencies (version RANGES). The exact tested set is recorded in requirements.lock,
+# which must be generated with hashes on a machine with internet access (see docs/DEPENDENCIES.md).
+# Nothing here contacts the network when the application runs.
+mediapipe>=0.10.31,<0.11      # Tasks API (the old mp.solutions API was removed in 0.10.31)
+opencv-contrib-python>=4.10   # required by mediapipe; also used for the camera
+numpy>=1.26
+pyautogui>=0.9.54,<1.0
+PySide6-Essentials>=6.7,<7    # on-screen graphics and control panel (optional: the app falls back without it)
