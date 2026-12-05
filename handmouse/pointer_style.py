@@ -63,8 +63,9 @@ class PointerStyler:
         else:
             self._distance += self._alpha * (raw - self._distance)
         t = self._distance
+        size_t = min(t, 0.5) * 2.0
         return PointerStyle(
-            diameter=round(self._min_d + (self._max_d - self._min_d) * t),
+            diameter=round(self._min_d + (self._max_d - self._min_d) * size_t),
             color=gradient_color(self._colors, t),
             distance=t,
         )

@@ -25,6 +25,15 @@ class PointerStyleTests(unittest.TestCase):
         self.assertEqual(style.color, self.config.pointer_colors[-1])
         self.assertAlmostEqual(style.distance, 1.0)
 
+    def test_pointer_size_caps_at_mid_gradient_while_colour_keeps_changing(self):
+        middle_palm = (self.config.near_palm_size + self.config.far_palm_size) / 2
+        middle = self.styler.style_for(make_pose(palm=middle_palm))
+        far = self.styler.style_for(make_pose(palm=0.02))
+        self.assertEqual(middle.diameter, self.config.pointer_max_diameter)
+        self.assertEqual(far.diameter, self.config.pointer_max_diameter)
+        self.assertEqual(middle.color, self.config.pointer_colors[1])
+        self.assertEqual(far.color, self.config.pointer_colors[-1])
+
     def test_pointer_grows_as_hand_moves_away(self):
         sizes = [PointerStyler(self.config).style_for(make_pose(palm=p)).diameter for p in (0.20, 0.15, 0.10, 0.06)]
         self.assertEqual(sizes, sorted(sizes))

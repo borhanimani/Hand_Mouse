@@ -27,8 +27,8 @@ class PostureTests(unittest.TestCase):
     def test_two_fingers_together_is_scroll(self):
         self.assertEqual(settle(self.engine, make_hand(("index", "middle"), 0.2)), Posture.SCROLL)
 
-    def test_two_fingers_apart_is_zoom(self):
-        self.assertEqual(settle(self.engine, make_hand(("index", "middle"), 0.9)), Posture.ZOOM)
+    def test_v_shape_is_not_a_zoom_gesture(self):
+        self.assertEqual(settle(self.engine, make_hand(("index", "middle"), 0.9)), Posture.POINTING)
 
     def test_three_fingers_together_is_swipe(self):
         self.assertEqual(settle(self.engine, make_hand(("index", "middle", "ring"), 0.2, 0.2)), Posture.SWIPE)
@@ -47,14 +47,13 @@ class PostureTests(unittest.TestCase):
         for i in range(5):
             self.assertEqual(self.engine.update(pose, i * 0.1, busy=True), Posture.POINTING)
 
-    def test_zoom_survives_closing_the_fingers_until_they_nearly_touch(self):
-        settle(self.engine, make_hand(("index", "middle"), 0.9))
-        self.assertEqual(settle(self.engine, make_hand(("index", "middle"), 0.35), start=1.0), Posture.ZOOM)
-        self.assertEqual(settle(self.engine, make_hand(("index", "middle"), 0.15), start=2.0), Posture.SCROLL)
+    def test_spreading_two_fingers_exits_scroll_instead_of_entering_zoom(self):
+        settle(self.engine, make_hand(("index", "middle"), 0.2))
+        self.assertEqual(settle(self.engine, make_hand(("index", "middle"), 0.9), start=1.0), Posture.POINTING)
 
     def test_scroll_survives_a_slightly_wider_gap(self):
         settle(self.engine, make_hand(("index", "middle"), 0.2))
-        self.assertEqual(settle(self.engine, make_hand(("index", "middle"), 0.6), start=1.0), Posture.SCROLL)
+        self.assertEqual(settle(self.engine, make_hand(("index", "middle"), 0.5), start=1.0), Posture.SCROLL)
 
     def test_reset_returns_to_pointing(self):
         settle(self.engine, make_hand(("index", "middle"), 0.2))

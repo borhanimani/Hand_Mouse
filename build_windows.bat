@@ -20,15 +20,19 @@ if not exist models\hand_landmarker.task (
 )
 if not exist .venv\Scripts\activate.bat py -3.12 -m venv .venv
 call .venv\Scripts\activate.bat
-python -m pip install --upgrade pip
-if exist requirements.lock ( pip install --require-hashes -r requirements.lock || goto :error ) else ( echo WARNING: no requirements.lock - installing version ranges, NOT reproducible & pip install -r requirements.txt || goto :error )
-pip install pyinstaller || goto :error
+python -m PyInstaller --version >nul 2>nul
+if errorlevel 1 (
+  echo ERROR: PyInstaller is not installed in the existing environment.
+  echo This offline build does not install or download packages.
+  exit /b 1
+)
 
 set MODELDATA=--add-data "models\hand_landmarker.task;models"
 if exist models\hand_landmarker.task.sha256 set MODELDATA=%MODELDATA% --add-data "models\hand_landmarker.task.sha256;models"
+set ICONDATA=--add-data "assets\HandMouse.ico;assets"
 
-pyinstaller --noconfirm --clean --onefile --name HandMouse --icon assets\HandMouse.ico ^
-  --version-file packaging\version_info.txt %MODELDATA% %EXTRA% ^
+python -m PyInstaller --noconfirm --clean --onefile --name HandMouse --icon assets\HandMouse.ico ^
+  --version-file packaging\version_info.txt %MODELDATA% %ICONDATA% %EXTRA% ^
   --collect-all mediapipe --exclude-module PySide6.QtNetwork ^
   --exclude-module tkinter --exclude-module pytest --exclude-module unittest ^
   run_handmouse.py || goto :error
@@ -39,7 +43,7 @@ mkdir release
 copy /y dist\HandMouse.exe release\ >nul
 for %%F in (README.md LICENSE THIRD_PARTY_NOTICES.md) do copy /y %%F release\ >nul
 for %%F in (USER_GUIDE.md PRIVACY.md SECURITY.md KNOWN_LIMITATIONS.md DEPENDENCIES.md SIGNING.md) do copy /y docs\%%F release\ >nul
-pip freeze > release\DEPENDENCY_MANIFEST.txt
+python -m pip freeze > release\DEPENDENCY_MANIFEST.txt
 certutil -hashfile release\HandMouse.exe SHA256 > release\HandMouse.exe.sha256.txt
 echo.
 echo Done: release\HandMouse.exe  (sign it, test it, see docs\BUILD_WINDOWS.md and docs\SECURITY_AUDIT.md)

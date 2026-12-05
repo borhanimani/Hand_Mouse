@@ -2,8 +2,8 @@
 import unittest
 
 from handmouse.config import Config
-from handmouse.domain import Swipe
-from handmouse.motion import AxisLock, MotionGestures, ScrollTracker, SwipeDetector, ZoomTracker
+from handmouse.domain import HandPose, Landmark, Point, Swipe
+from handmouse.motion import AxisLock, MotionGestures, ScrollTracker, SwipeDetector, TwoHandZoomTracker
 from handmouse.posture import Posture
 from tests.helpers import make_hand, shifted
 
@@ -21,6 +21,14 @@ def run_scroll(tracker, moves, start=0.0):
 
 def line(count, step_x=0.0, step_y=0.0):
     return [(i * step_x, i * step_y) for i in range(count)]
+
+
+def pinched_hand(dx=0.0, palm=0.3):
+    pose = make_hand(("index",), palm=palm, dx=dx)
+    points = list(pose.landmarks)
+    index = points[Landmark.INDEX_TIP]
+    points[Landmark.THUMB_TIP] = Point(index.x - 0.02 * palm, index.y)
+    return HandPose(tuple(points), pose.aspect_ratio)
 
 
 class AxisLockTests(unittest.TestCase):
@@ -84,6 +92,12 @@ class ScrollTests(unittest.TestCase):
         x, y = self.tracker.update(make_hand(("index", "middle"), dy=0.5), DT)
         self.assertLessEqual(abs(y), Config().max_scroll_notches_per_frame)
 
+    def test_spreading_the_fingers_stops_scroll_and_clears_the_old_anchor(self):
+        self.tracker.update(make_hand(("index", "middle")), 0.0)
+        self.tracker.update(make_hand(("index", "middle"), dy=0.3), DT)
+        self.assertEqual(self.tracker.update(make_hand(("index", "middle"), 0.8, dy=0.8), 2 * DT), (0, 0))
+        self.assertEqual(self.tracker.update(make_hand(("index", "middle"), 0.2, dy=0.8), 3 * DT), (0, 0))
+
 
 def run_swipe(detector, moves, start=0.0, step=DT):
     found = []
@@ -132,18 +146,34 @@ class SwipeTests(unittest.TestCase):
         self.assertEqual(found, [Swipe.RIGHT, Swipe.RIGHT])
 
 
-class ZoomTests(unittest.TestCase):
-    def feed(self, tracker, gaps):
-        return [tracker.update(make_hand(("index", "middle"), g)) for g in gaps]
+class TwoHandZoomTests(unittest.TestCase):
+    def test_both_pinches_must_be_present_and_within_the_allowed_range(self):
+        tracker = TwoHandZoomTracker(Config())
+        primary = pinched_hand()
+        self.assertIsNone(tracker.update(primary, (), 0.0))
+        self.assertIsNone(tracker.update(primary, (pinched_hand(1.5),), 0.1))
+        self.assertIsNone(tracker.update(primary, (pinched_hand(0.15),), 0.2))
 
-    def test_spreading_zooms_in_and_closing_zooms_out(self):
-        steps = self.feed(ZoomTracker(Config()), [0.8 + 0.05 * i for i in range(9)] + [1.2] * 6)  # 0.8 -> 1.2, then hold
-        self.assertEqual(sum(steps), 3)  # 0.4 / 0.12
-        closing = self.feed(ZoomTracker(Config()), [1.2 - 0.05 * i for i in range(9)] + [0.8] * 6)
-        self.assertEqual(sum(closing), -3)
+    def test_spreading_hands_zooms_in_and_bringing_them_together_zooms_out(self):
+        tracker = TwoHandZoomTracker(Config())
+        primary = pinched_hand()
+        for now in (0.0, 0.1, 0.2):
+            self.assertEqual(tracker.update(primary, (pinched_hand(0.6),), now), 0)
+        outward = [tracker.update(primary, (pinched_hand(0.7),), 0.23 + i * DT) for i in range(10)]
+        self.assertTrue(any(step > 0 for step in outward))
 
-    def test_a_steady_gap_does_nothing(self):
-        self.assertEqual(sum(self.feed(ZoomTracker(Config()), [0.9] * 10)), 0)
+        tracker.reset()
+        for now in (0.0, 0.1, 0.2):
+            tracker.update(primary, (pinched_hand(0.7),), now)
+        inward = [tracker.update(primary, (pinched_hand(0.6),), 0.23 + i * DT) for i in range(10)]
+        self.assertTrue(any(step < 0 for step in inward))
+
+    def test_opening_either_pinch_ends_the_zoom_gesture(self):
+        tracker = TwoHandZoomTracker(Config())
+        primary = pinched_hand()
+        for now in (0.0, 0.1, 0.2):
+            tracker.update(primary, (pinched_hand(0.6),), now)
+        self.assertIsNone(tracker.update(primary, (make_hand(("index",), dx=0.6),), 0.23))
 
 
 class MotionGesturesTests(unittest.TestCase):

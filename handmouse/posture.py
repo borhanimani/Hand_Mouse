@@ -3,7 +3,7 @@
 
   POINTING  default: the cursor follows the index finger, pinches click and drag
   SCROLL    index + middle finger stretched and together (ring, pinky curled)
-  ZOOM      index + middle finger stretched and apart, like a "V"
+  ZOOM      both hands pinch thumb + index and move apart or together
   SWIPE     index + middle + ring finger stretched and side by side (pinky curled)
 
 Postures are told apart by the fingers (not by the thumb), so they never clash
@@ -65,8 +65,7 @@ class PostureEngine:
         self._enter_s = config.posture_enter_s
         self._exit_s = config.posture_exit_s
         self._together = config.two_finger_together_max
-        self._apart = config.two_finger_apart_min
-        self._zoom_exit = config.zoom_exit_gap
+        self._scroll_release = config.scroll_release_gap
         self._swipe_together = config.three_finger_together_max
         self._stable = Posture.POINTING
         self._pending: Optional[Posture] = None
@@ -103,13 +102,6 @@ class PostureEngine:
             gap_middle_ring = pose.distance(Landmark.MIDDLE_TIP, Landmark.RING_TIP) / palm
             together = max(gap_index_middle, gap_middle_ring) <= self._swipe_together
             return Posture.SWIPE if together else Posture.POINTING
-        return self._two_finger_posture(gap_index_middle)
-
-    def _two_finger_posture(self, gap: float) -> Posture:
-        if self._stable is Posture.ZOOM:  # while zooming, only nearly touching fingers end it
-            return Posture.SCROLL if gap <= self._zoom_exit else Posture.ZOOM
-        if gap <= self._together:
-            return Posture.SCROLL
-        if gap >= self._apart:
-            return Posture.ZOOM
-        return Posture.SCROLL if self._stable is Posture.SCROLL else Posture.POINTING  # in between: undecided
+        if self._stable is Posture.SCROLL:
+            return Posture.SCROLL if gap_index_middle <= self._scroll_release else Posture.POINTING
+        return Posture.SCROLL if gap_index_middle <= self._together else Posture.POINTING

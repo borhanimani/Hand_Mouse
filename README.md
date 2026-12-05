@@ -21,7 +21,7 @@ Python, fully offline, and it only ever looks at your **hand**.
 | **Thumb + pinky** touch | Right click |
 | **Index + middle finger together** (ring and pinky curled), move up / down | Scroll up / down |
 | ... move left / right | Scroll left / right |
-| **Index + middle finger apart** like a "V": spread them / bring them together | Zoom in / zoom out (Ctrl + mouse wheel) |
+| Pinch **thumb + index on both hands**; spread the hands / bring them together | Zoom in / zoom out (Ctrl + mouse wheel). Keep both pinches 0.8-4.5 palm widths apart |
 | **Index + middle + ring finger side by side** (pinky curled), swipe left / right | Switch windows (Alt+Tab / Alt+Shift+Tab) |
 | ... swipe down | Show the desktop (minimise everything) |
 | ... swipe up | Bring the windows back, or show all windows (Task View) |
@@ -34,16 +34,16 @@ gestures forgive that:
 
 - **Scrolling** looks at the first part of your movement and picks one direction
   (vertical or horizontal), then ignores the other direction until you pause for a
-  moment. A slightly crooked "down" scrolls only down. Small tremor is ignored.
+  moment. A slightly crooked "down" scrolls only down. Small tremor is ignored;
+  separating the two fingers stops scrolling immediately.
 - **Swipes** must be clearly mostly sideways or mostly up/down; diagonals do
   nothing. After a swipe, the hand coming back is ignored until you pause, so
   swiping right does not also swipe left on the way back (to repeat, swipe again
   in the same direction).
-- **Postures never clash with clicking**: they are told apart by which *fingers*
-  are stretched (not the thumb), they need to be held for a moment before they
-  take effect, and the posture cannot change while a pinch (click or drag) is in
-  progress. The cursor stays still during scroll, zoom and swipes, so scrolling
-  affects the window under it.
+- Scroll and swipe use held finger postures; zoom requires both hands to pinch
+  and remain within a bounded distance for a short moment. An out-of-range or
+  one-hand pinch is not a zoom. The cursor stays still during these gestures,
+  so scrolling affects the window under it.
 - Scroll direction: hand down = scroll down (like a Windows touchpad). Set
   `natural_scrolling = True` for the opposite. Turn all of these off with
   `--no-postures`.
@@ -68,7 +68,7 @@ match it again.
   and disappears. A short amber message appears when control is released. Nothing
   stays on screen otherwise.
 - While your hand controls the mouse, a **glowing ring** surrounds the cursor.
-  The farther your hand, the **bigger** the ring and the more its **colour**
+  The farther your hand, the ring grows (up to 50 px) and its **colour**
   shifts (cyan, violet, rose). A pulse flashes on every click (blue = left, amber
   = right), and the ring thickens while you pinch. The ring is a separate
   transparent window: your real cursor and system settings are never changed, so
@@ -79,9 +79,9 @@ match it again.
 - Only the **wrist, hand and fingers** are analysed. No face, body or pose model
   is used, and no identity is stored: "the same hand" only means "a hand in
   nearly the same place and size as a moment ago".
-- The preview window shows only a **drawing of your hand** on a dark
-  background. The camera picture itself is never displayed, saved or sent.
-- Fully offline, nothing recorded. See [docs/SECURITY.md](docs/SECURITY.md).
+- The preview in the control panel shows only a **drawing of your hands** on a
+  dark background. The camera picture itself is never displayed, saved or sent.
+- The running app makes no network connections and records nothing. See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## How it works
 
@@ -148,11 +148,11 @@ detected, whether the mouse is controlled, and whether the camera was released.
    pinch and move to drag.
 3. Lower your hand when you are done.
 
-The small preview window shows your hand as a drawing and a white rectangle:
+The control panel includes a hand-drawing preview and a white rectangle:
 the part of the camera image that currently covers the whole screen. It shrinks
 as you move away.
 
-| Key (preview window selected) | Action |
+| Key (application window focused) | Action |
 |---|---|
 | `Q` or `Esc` | Quit |
 | `P` or `Space` | Pause / resume (after a pause, match your hand again) |
@@ -223,7 +223,8 @@ handmouse-project/
 | Cursor does not move (Linux) | Use an X11 session, not Wayland |
 | Task Manager or an installer ignores clicks | Run HandMouse from an Administrator terminal (see above) |
 | Palm is not "matched" | Spread your fingers, face the camera, keep the hand roughly still, and keep it fully in view. Small movements and short dropouts are tolerated; if it still restarts, raise `lock_still_tolerance_palms` or `lock_grace_s` |
-| Scroll / zoom / swipe does not start | Hold the posture for a moment: index + middle stretched, ring and pinky clearly curled (swipe: ring stretched too, pinky curled). Fingers touching = scroll, spread like a V = zoom |
+| Scroll / swipe does not start | Hold the posture for a moment: index + middle stretched, ring and pinky clearly curled (swipe: ring stretched too, pinky curled). Fingers touching = scroll |
+| Two-hand zoom does not start | Pinch thumb and index on both hands, keep both hands in view and about 0.8-4.5 palm widths apart, then move them apart / together |
 | Scrolling goes the wrong way | Set `natural_scrolling = True` (see [docs/CONFIGURATION.md](docs/CONFIGURATION.md)) |
 | Scrolls sideways when you wanted up/down (or the reverse) | Pause briefly to choose again; raise `axis_dominance` for stricter direction locking |
 | Swipe triggers too easily or not at all | Raise or lower `swipe_distance_palms` |
@@ -233,7 +234,7 @@ handmouse-project/
 | Pointer feels too slow or too fast | Use `--reach` (smaller = faster, for example 4; larger = slower) |
 | Cursor shakes or drifts when your hand rests, hard to click small items | Raise `steady_radius` (for example 0.008): the cursor then stays perfectly still until your finger moves farther. For a far hand also lower `cursor_min_cutoff_far`. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
 | Cannot reach screen edges | Lower `--margin`, or raise `edge_gain` |
-| Everything lags | Use `model_complexity = 0`, make sure only one hand is tracked (`max_hands = 1`), close other heavy programs |
+| Everything lags | Use `model_complexity = 0`, keep `max_hands = 2` for two-hand zoom, and close other heavy programs |
 | No big coloured pointer | Check the log for "On-screen graphics unavailable". Install PySide6 (`pip install -r requirements.txt`); on Linux it needs a compositing desktop (X11). Use `--no-overlay` to turn the graphics off on purpose |
 | Linux: Qt "xcb" plugin error at start | Run with `--no-overlay`, or install `opencv-contrib-python-headless` instead of the normal OpenCV package and use `--no-preview` |
 

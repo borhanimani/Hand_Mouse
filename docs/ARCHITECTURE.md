@@ -59,7 +59,8 @@ HandTracker.detect(frame) ─► hands: HandPose (21 landmarks each), possibly n
 HandLock.update(hands) ─► LockUpdate: the one hand allowed to control, state, progress
    │                         └─► LockFeedback.update(): progress / green frame / released
    ▼ (controlled hand)
-PostureEngine.update(pose) ─► POINTING | SCROLL | ZOOM | SWIPE (by which fingers are stretched)
+PostureEngine.update(pose) ─► POINTING | SCROLL | SWIPE
+TwoHandZoomTracker(primary, other hands) ─► ZOOM (both thumb-index pinches)
    │   POINTING: GestureRecognizer.update(pose) ─► GestureResult(actions, cursor_mode, pressed)
    │   other:    MotionGestures.update(pose, posture) ─► MotionResult(scroll, zoom, swipe)
 CursorMapper.update(pose)      ─► target position on the screen (size-scaled region, filtered)

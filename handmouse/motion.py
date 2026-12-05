@@ -88,6 +88,7 @@ class ScrollTracker:
         self._notches_per_palm = config.scroll_notches_per_palm
         self._natural = config.natural_scrolling
         self._max = config.max_scroll_notches_per_frame
+        self._release_gap = config.scroll_release_gap
         self._previous: Optional[Tuple[float, float]] = None
         self._carry = {"x": 0.0, "y": 0.0}  # fractions of a notch not yet sent
 
@@ -101,6 +102,10 @@ class ScrollTracker:
         """Returns (horizontal, vertical) wheel notches for this frame."""
         palm = pose.palm_size
         if palm < _EPSILON:
+            self.reset()
+            return 0, 0
+        if pose.distance(Landmark.INDEX_TIP, Landmark.MIDDLE_TIP) / palm > self._release_gap:
+            self.reset()
             return 0, 0
         x, y = _centre(pose, (Landmark.INDEX_TIP, Landmark.MIDDLE_TIP))
         held_x, held_y = self._dead_zone.apply(x, y, self._deadband * palm)
@@ -179,31 +184,93 @@ class SwipeDetector:
             self._blocked = None
 
 
-class ZoomTracker:
-    """Spreading the two fingers zooms in, bringing them together zooms out."""
+class TwoHandZoomTracker:
+    """Zooms only while both hands pinch and their pinch points stay in range."""
 
     def __init__(self, config: Config) -> None:
-        self._step = config.zoom_step_palms
-        self._max = config.max_zoom_steps_per_frame
-        self._gap = ScalarSmoother(0.5)
+        self._close = config.pinch_close_ratio
+        self._open = config.pinch_open_ratio
+        self._min_gap = config.two_hand_zoom_min_gap_palms
+        self._max_gap = config.two_hand_zoom_max_gap_palms
+        self._enter_s = config.two_hand_zoom_enter_s
+        self._step = config.two_hand_zoom_step_palms
+        self._max_steps = config.max_two_hand_zoom_steps_per_frame
+        self._gap = ScalarSmoother(0.4)
+        self._pinching_primary = False
+        self._pinching_other = False
+        self._candidate_since: Optional[float] = None
+        self._active = False
         self._baseline: Optional[float] = None
 
     def reset(self) -> None:
         self._gap.reset()
+        self._pinching_primary = False
+        self._pinching_other = False
+        self._candidate_since = None
+        self._active = False
         self._baseline = None
 
-    def update(self, pose: HandPose) -> int:
-        """Returns zoom steps for this frame (positive = zoom in)."""
-        palm = pose.palm_size
+    def update(self, primary: HandPose, others: Sequence[HandPose], now: float) -> Optional[int]:
+        """None means no paired gesture; an integer is zoom steps for a valid pair."""
+        primary_pinch = self._pinch_state(primary, self._pinching_primary)
+        secondary = self._closest_pinched_hand(others)
+        other_pinch = secondary is not None and self._pinch_state(secondary, self._pinching_other)
+        self._pinching_primary = primary_pinch
+        self._pinching_other = other_pinch
+        if not primary_pinch or not other_pinch or secondary is None:
+            self.reset()
+            return None
+
+        palm = (primary.palm_size + secondary.palm_size) / 2
         if palm < _EPSILON:
+            self.reset()
+            return None
+        gap = self._pinch_point_distance(primary, secondary) / palm
+        if not self._min_gap <= gap <= self._max_gap:
+            self.reset()
+            return None
+
+        if self._candidate_since is None:
+            self._candidate_since = now
+        gap = self._gap.apply(gap)
+        if not self._active:
+            if self._baseline is None:
+                self._baseline = gap
+            if now - self._candidate_since < self._enter_s:
+                return 0
+            self._active = True
+            self._baseline = gap
             return 0
-        gap = self._gap.apply(pose.distance(Landmark.INDEX_TIP, Landmark.MIDDLE_TIP) / palm)
-        if self._baseline is None:
-            self._baseline = gap  # the opening you started with is the neutral point
-            return 0
-        steps = max(-self._max, min(self._max, int((gap - self._baseline) / self._step)))
+
+        assert self._baseline is not None
+        steps = max(-self._max_steps, min(self._max_steps, int((gap - self._baseline) / self._step)))
         self._baseline += steps * self._step
         return steps
+
+    def _pinch_state(self, pose: HandPose, was_pinching: bool) -> bool:
+        palm = pose.palm_size
+        if palm < _EPSILON:
+            return False
+        ratio = pose.distance(Landmark.THUMB_TIP, Landmark.INDEX_TIP) / palm
+        return ratio <= (self._open if was_pinching else self._close)
+
+    def _closest_pinched_hand(self, others: Sequence[HandPose]) -> Optional[HandPose]:
+        pinched = [hand for hand in others if self._pinch_state(hand, self._pinching_other)]
+        return min(pinched, key=lambda hand: self._pinch_ratio(hand), default=None)
+
+    @staticmethod
+    def _pinch_ratio(pose: HandPose) -> float:
+        return pose.distance(Landmark.THUMB_TIP, Landmark.INDEX_TIP) / max(pose.palm_size, _EPSILON)
+
+    @staticmethod
+    def _pinch_point_distance(first: HandPose, second: HandPose) -> float:
+        def centre(pose: HandPose) -> Tuple[float, float]:
+            thumb, index = pose.point(Landmark.THUMB_TIP), pose.point(Landmark.INDEX_TIP)
+            return (thumb.x + index.x) * pose.aspect_ratio / 2, (thumb.y + index.y) / 2
+
+        x1, y1 = centre(first)
+        x2, y2 = centre(second)
+        return math.hypot(x1 - x2, y1 - y2)
 
 
 class MotionGestures:
@@ -212,8 +279,14 @@ class MotionGestures:
     def __init__(self, config: Config) -> None:
         self._scroll = ScrollTracker(config)
         self._swipe = SwipeDetector(config)
-        self._zoom = ZoomTracker(config)
+        self._two_hand_zoom = TwoHandZoomTracker(config)
         self._posture = Posture.POINTING
+
+    def update_two_hand_zoom(
+        self, primary: HandPose, others: Sequence[HandPose], now: float
+    ) -> Optional[MotionResult]:
+        steps = self._two_hand_zoom.update(primary, others, now)
+        return MotionResult(zoom=steps) if steps is not None else None
 
     def update(self, pose: HandPose, posture: Posture, now: float) -> MotionResult:
         if posture is not self._posture:  # a new posture starts from a clean slate
@@ -224,12 +297,11 @@ class MotionGestures:
             return MotionResult(scroll_x=scroll_x, scroll_y=scroll_y)
         if posture is Posture.SWIPE:
             return MotionResult(swipe=self._swipe.update(pose, now))
-        if posture is Posture.ZOOM:
-            return MotionResult(zoom=self._zoom.update(pose))
         return MotionResult()
 
-    def reset(self) -> None:
+    def reset(self, include_two_hand: bool = True) -> None:
         self._scroll.reset()
         self._swipe.reset()
-        self._zoom.reset()
+        if include_two_hand:
+            self._two_hand_zoom.reset()
         self._posture = Posture.POINTING

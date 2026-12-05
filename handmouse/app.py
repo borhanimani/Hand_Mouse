@@ -214,11 +214,12 @@ class HandMouseApp:
         self._log_lock_event(update)
         if update.state is LockState.SEARCHING:
             self._mapper.clear_anchor()
-        self._handle_pose(update.hand, now)
+        other_hands = tuple(hand for hand in hands if hand is not update.hand) if update.hand is not None else ()
+        self._handle_pose(update.hand, now, other_hands)
         self._feedback.update(update, now)
         self._hands, self._lock_update = hands, update
 
-    def _handle_pose(self, pose: Optional[HandPose], now: float) -> None:
+    def _handle_pose(self, pose: Optional[HandPose], now: float, other_hands: Sequence[HandPose] = ()) -> None:
         if pose is None:
             if self._hand_active and now - self._last_hand_at > self._config.hand_loss_grace_s:
                 self._on_hand_lost()
@@ -228,13 +229,20 @@ class HandMouseApp:
         dt = min(now - self._last_time, _MAX_DT) if self._last_time is not None else 0.0
         self._last_time = now
 
-        posture = self._postures.update(pose, now, self._busy) if self._config.enable_postures else Posture.POINTING
+        paired_zoom = (
+            self._motion.update_two_hand_zoom(pose, other_hands, now)
+            if self._config.enable_postures else None
+        )
+        if paired_zoom is not None:
+            posture = Posture.ZOOM
+        else:
+            posture = self._postures.update(pose, now, self._busy) if self._config.enable_postures else Posture.POINTING
         if posture is not self._posture:
             self._change_posture(posture)
         if posture is Posture.POINTING:
             self._follow_pointer(pose, now, dt)
         else:
-            self._run_motion(pose, posture, now, dt)
+            self._run_motion(pose, posture, now, dt, paired_zoom)
 
     def _follow_pointer(self, pose: HandPose, now: float, dt: float) -> None:
         result = self._recognizer.update(pose, now)
@@ -260,9 +268,12 @@ class HandMouseApp:
         self._aim.clear()
         self._aim.add(now, result.closeness, aim)
 
-    def _run_motion(self, pose: HandPose, posture: Posture, now: float, dt: float) -> None:
+    def _run_motion(
+        self, pose: HandPose, posture: Posture, now: float, dt: float,
+        motion_override: Optional[MotionResult] = None,
+    ) -> None:
         """Scroll, zoom or swipe. The cursor stays where it is: scrolling acts on the window under it."""
-        motion = self._motion.update(pose, posture, now)
+        motion = motion_override if motion_override is not None else self._motion.update(pose, posture, now)
         target = self._mapper.update(pose, now)  # keeps the filters warm for when pointing resumes
         x, y = self._cursor.update(target, CursorMode.FREEZE, dt)
         self._move_cursor(x, y, now)
@@ -272,7 +283,9 @@ class HandMouseApp:
     def _change_posture(self, posture: Posture) -> None:
         logger.debug("Posture: %s", posture.name)
         self._posture = posture
-        self._motion.reset()
+        self._motion.reset(include_two_hand=False)
+        if posture is Posture.ZOOM:
+            self._postures.reset()
         self._aim.clear()
         self._release_recognizer()  # a pinch that was closing must not turn into a click afterwards
         self._busy = False
