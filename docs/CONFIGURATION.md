@@ -22,7 +22,7 @@ independent of distance.
 | `camera_stop_timeout_s` | 2 | How long closing the app waits for the camera to be released | |
 | `hand_model_path` (`--model`) | empty | Path to `hand_landmarker.task` (empty: standard places) | The model is stored elsewhere |
 | `min_detection_confidence` / `min_tracking_confidence` | 0.7 / 0.6 | Confidence to find / keep a hand | Hand missed (lower) or false hands (raise) |
-| `max_hands` | 1 | Hands tracked at once | Leave at 1: more makes MediaPipe run its slow detector on every frame |
+| `max_hands` | 2 | Hands tracked at once | Two are needed for two-hand zoom; increasing this further can make MediaPipe slower |
 | `model_complexity` | 1 | 0 = faster, 1 = more precise | The app lags (try 0) |
 
 ## Pointer movement
@@ -80,12 +80,11 @@ independent of distance.
 | `finger_extended_ratio` / `finger_curled_ratio` | 1.25 / 1.10 | A finger counts as stretched at or above the first, curled at or below the second; in between it keeps its last state |
 | `posture_enter_s` / `posture_exit_s` | 0.20 / 0.10 | How long a posture must be held to start / stop |
 | `two_finger_together_max` | 0.45 | Index-middle tip gap (palm sizes) up to which the two fingers count as "together" (scroll) |
-| `two_finger_apart_min` | 0.75 | At least this gap = a "V" (zoom) |
-| `zoom_exit_gap` | 0.25 | While zooming, only fingers almost touching end the zoom |
 | `three_finger_together_max` | 0.55 | Three fingers count as side by side up to this gap |
 | `natural_scrolling` | False | False: hand down = scroll down. True: the opposite |
 | `scroll_notches_per_palm` | 4 | Wheel notches per palm size of hand travel (scroll speed) |
 | `scroll_deadband_palms` | 0.04 | Tremor smaller than this does not scroll |
+| `scroll_release_gap` | 0.58 | Spreading the index and middle fingers beyond this immediately stops scroll |
 | `scroll_axis_lock_palms` | 0.15 | Travel needed to choose vertical or horizontal |
 | `axis_dominance` | 1.6 | One direction must beat the other by this factor (also used for swipes). Higher = stricter |
 | `axis_idle_reset_s` | 0.4 | A pause this long lets you pick the other direction |
@@ -94,20 +93,22 @@ independent of distance.
 | `swipe_window_s` | 0.6 | ... within this time |
 | `swipe_cooldown_s` | 0.6 | Minimum time between swipes |
 | `swipe_rearm_still_s` / `swipe_still_palms` | 0.35 / 0.2 | After a swipe, the way back is ignored until the hand pauses this long (moving less than this) |
-| `zoom_step_palms` | 0.12 | Change of the finger gap that makes one zoom step |
-| `max_zoom_steps_per_frame` | 3 | Safety limit |
+| `two_hand_zoom_min_gap_palms` / `two_hand_zoom_max_gap_palms` | 0.8 / 4.5 | Allowed separation of the two pinched hands |
+| `two_hand_zoom_enter_s` | 0.18 | Time both pinches must be held before zoom starts |
+| `two_hand_zoom_step_palms` | 0.12 | Change in normalized hand separation for one zoom step |
+| `max_two_hand_zoom_steps_per_frame` | 3 | Safety limit |
 
 ## On-screen pointer and preview
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `show_pointer_overlay` (`--no-overlay`) | True | Draw the ring and the lock messages |
-| `pointer_min_diameter` / `pointer_max_diameter` | 30 / 120 | Ring size (pixels), hand near / far |
+| `pointer_min_diameter` / `pointer_max_diameter` | 20 / 50 | Ring size (pixels), hand near / far; size caps at the middle colour stop while colour continues changing |
 | `near_palm_size` / `far_palm_size` | 0.22 / 0.05 | Palm size (in image heights) counted as near / far. Also used for distance-aware steadiness and pinch thresholds |
 | `pointer_style_smoothing` | 0.15 | Calmer size and colour changes |
 | `pointer_colors` | cyan, violet, rose | RGB gradient from near to far |
 | `show_preview` (`--no-preview`) | True | Small window with the hand drawing |
-| `show_control_panel` (`--no-panel`) | True | The control panel (status lights, camera / pause / emergency buttons) |
+| `show_control_panel` (`--no-panel`) | True | The control panel (status lights, camera / pause / emergency buttons); with Qt, the hand preview is embedded here |
 | `screen_check_interval_s` | 1 | How often a change of screen resolution is looked for |
 | `preview_width` | 480 | Preview width in pixels (small = cheap to draw) |
 | `start_paused` (`--start-paused`) | False | Start with control paused |

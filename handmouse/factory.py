@@ -56,7 +56,7 @@ def create_control_panel(config: Config) -> ControlPanel:
     try:
         from .qt_control_panel import QtControlPanel  # imported late: needs PySide6
 
-        return QtControlPanel(config.window_title)
+        return QtControlPanel(config.window_title, config.show_preview)
     except (ImportError, HandMouseError) as exc:
         logger.warning("The control panel is unavailable (%s). Use the preview window keys instead.", exc)
         return NullControlPanel()
@@ -71,8 +71,13 @@ def create_app(config: Config) -> HandMouseApp:
     try:
         overlay, feedback = create_screen_graphics(config)  # before the preview: Qt must start first
         panel = create_control_panel(config)
-        preview = (OpenCvPreview(config.window_title, config.preview_width, config.frame_width / config.frame_height)
-                   if config.show_preview else NullPreview())
+        if not config.show_preview:
+            preview = NullPreview()
+        else:
+            embedded_preview = getattr(panel, "create_preview", None)
+            preview = embedded_preview() if callable(embedded_preview) else OpenCvPreview(
+                config.window_title, config.preview_width, config.frame_width / config.frame_height
+            )
         if isinstance(panel, NullControlPanel) and isinstance(preview, NullPreview) and not config.autostart_camera:
             raise ConfigError("There is nothing to start the camera with: use --autostart-camera, "
                               "or leave the control panel or the preview window on.")

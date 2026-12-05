@@ -8,8 +8,8 @@ All modules live in the `handmouse/` package.
 | `factory.py` | Entry | Composition root: creates the real adapters and injects them | everything |
 | `app.py` | Application | `HandMouseApp`: frame loop, camera-stall detection, hand-loss grace, performing mouse actions, cleanup | core modules, adapter *interfaces* |
 | `hand_lock.py` | Core | `HandLock`: open-palm activation (timer), follows one hand, ignores others, release and re-match; `is_open_palm` | `domain`, `config` |
-| `posture.py` | Core | `PostureEngine`, `Posture`, `FingerStates`: which fingers are stretched decides POINTING / SCROLL / ZOOM / SWIPE, with hysteresis and hold times | `domain`, `config` |
-| `motion.py` | Core | `ScrollTracker` (dead zone + `AxisLock`), `SwipeDetector`, `ZoomTracker`, `MotionGestures` | `domain`, `config`, `filters`, `posture` |
+| `posture.py` | Core | `PostureEngine`, `Posture`, `FingerStates`: stretched fingers decide POINTING / SCROLL / SWIPE, with hysteresis and hold times | `domain`, `config` |
+| `motion.py` | Core | `ScrollTracker` (dead zone + `AxisLock`), `SwipeDetector`, bounded two-hand pinch zoom, `MotionGestures` | `domain`, `config`, `filters`, `posture` |
 | `gesture.py` | Core | `GestureRecognizer`: press/release, double click, drag, right click, cursor mode, safety release; `PinchLatch` (hysteresis) | `domain`, `config`, `distance` |
 | `aim_history.py` | Core | `AimHistory`: remembers recent cursor positions with finger openness, to aim clicks at the spot before the pinch | none |
 | `distance.py` | Core | `distance_factor`: how far the hand is, from palm size | none |

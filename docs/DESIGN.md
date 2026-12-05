@@ -106,7 +106,7 @@ never clash with the thumb-based pinch clicks:
 |---|---|---|
 | POINTING (default) | anything else | cursor follows the index finger; pinches click and drag |
 | SCROLL | index + middle stretched and together, ring + pinky curled | scroll |
-| ZOOM | index + middle stretched and apart (a "V") | Ctrl + wheel |
+| ZOOM | both hands pinch thumb + index and remain 0.8-4.5 palm widths apart | Ctrl + wheel |
 | SWIPE | index + middle + ring stretched and side by side, pinky curled | Alt+Tab, show desktop, task view |
 
 How conflicts and flicker are avoided:
@@ -117,10 +117,11 @@ How conflicts and flicker are avoided:
 - While a pinch is closed or a button is held, the posture cannot change, and
   when a posture ends, a pinch that is already closed must open before it can
   click. So a gesture cannot turn into an accidental click, or the reverse.
-- In ZOOM the V can be closed a long way (only fingers almost touching leave
-  zoom), so there is room to zoom out.
-- Between "together" and "apart" there is an undecided band, so the scroll/zoom
-  switch does not flicker.
+- Two-hand zoom requires both pinches and a bounded inter-hand distance. It
+  waits briefly before activation and ends as soon as either pinch or the range
+  check fails.
+- Scroll stops immediately when the index-middle gap exceeds its release limit;
+  its movement anchor and fractional wheel carry are cleared on exit.
 - The cursor stays frozen in all postures: scrolling and zooming act on the
   window under it.
 

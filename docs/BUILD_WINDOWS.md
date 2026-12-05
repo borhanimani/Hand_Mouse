@@ -1,13 +1,14 @@
 # Building the Windows .exe
 
-Build on a Windows computer with **Python 3.12** (internet needed once, to install packages).
+Build on a Windows computer with **Python 3.12** and the project dependencies plus PyInstaller
+already available locally. The build script does not install packages or access the internet.
 
 ## Before you build
 
 1. Install the hand model: `docs/MODEL_INSTALL.md` (the file goes into `models\`). The build script
    stops if it is missing.
-2. Recommended: create the hash lock (`docs/DEPENDENCIES.md`). Without `requirements.lock` the build
-   installs version ranges and prints a warning: the result is not reproducible.
+2. Ensure the build environment already contains the required project dependencies and PyInstaller.
+   If PyInstaller is missing, the script stops rather than downloading it.
 3. Optional checks: `pip-audit`, `bandit`, `ruff`, `mypy`, and the tests (`docs/DEPENDENCIES.md`).
 
 ## Build
@@ -17,8 +18,8 @@ build_windows.bat            # normal: console window shows the log
 build_windows.bat window     # no console window
 build_windows.bat admin      # NOT recommended: the exe asks for administrator rights
 ```
-Result: `release\` containing `HandMouse.exe` (one file, with the icon, version information and the
-hand model inside), the documents, `DEPENDENCY_MANIFEST.txt` (exact package versions) and
+Result: `release\` containing `HandMouse.exe` (one file, with the executable icon, window icon,
+version information and the hand model inside), the documents, `DEPENDENCY_MANIFEST.txt` (exact package versions) and
 `HandMouse.exe.sha256.txt`. The exe works with no other file.
 
 ## What the build does for safety
@@ -26,6 +27,7 @@ hand model inside), the documents, `DEPENDENCY_MANIFEST.txt` (exact package vers
 - No administrator rights are requested by default.
 - QtNetwork, tkinter and the test frameworks are excluded.
 - The version resource (`packaging/version_info.txt`) is added; set your name there.
+- The existing `assets\HandMouse.ico` is embedded for the executable and bundled for the Qt window/taskbar icon.
 - Nothing is signed: see `docs/SIGNING.md`.
 
 ## After you build (required before you share it)

@@ -35,7 +35,7 @@ class Config:
     # --- hand detection ---
     min_detection_confidence: float = 0.7
     min_tracking_confidence: float = 0.6
-    max_hands: int = 1  # 2+ makes MediaPipe run its (slow) palm detector on every frame
+    max_hands: int = 2  # both hands are needed for the two-hand zoom gesture
     model_complexity: int = 1  # 0 = faster but less precise, 1 = more precise
 
     # --- pointer: the hand moves inside a region that scales with the hand's size ---
@@ -73,18 +73,24 @@ class Config:
     posture_enter_s: float = 0.20  # a posture must be held this long before it takes effect
     posture_exit_s: float = 0.10  # ... and its end must last this long
     two_finger_together_max: float = 0.45  # index-middle tip gap (palm sizes): at most this = together
-    two_finger_apart_min: float = 0.75  # at least this = a "V" (zoom)
-    zoom_exit_gap: float = 0.25  # while zooming, only fingers nearly touching end the zoom
     three_finger_together_max: float = 0.55  # three fingers count as side by side up to this gap
 
     # --- scrolling (two fingers) ---
     natural_scrolling: bool = False  # False: hand down = scroll down (Windows touchpad default)
     scroll_notches_per_palm: float = 4.0  # wheel notches per palm size of hand travel
     scroll_deadband_palms: float = 0.04  # tremor smaller than this does not scroll
+    scroll_release_gap: float = 0.58  # spreading the two fingers this far stops scrolling immediately
     scroll_axis_lock_palms: float = 0.15  # travel needed to decide vertical or horizontal
     axis_dominance: float = 1.6  # one direction must beat the other by this factor to win
     axis_idle_reset_s: float = 0.4  # a pause this long lets you pick the other direction
     max_scroll_notches_per_frame: int = 6
+
+    # --- zoom (both hands pinched) ---
+    two_hand_zoom_min_gap_palms: float = 0.8
+    two_hand_zoom_max_gap_palms: float = 4.5
+    two_hand_zoom_enter_s: float = 0.18  # both pinches must be held before zoom starts
+    two_hand_zoom_step_palms: float = 0.12
+    max_two_hand_zoom_steps_per_frame: int = 3
 
     # --- window switching and desktop (three fingers) ---
     swipe_distance_palms: float = 1.3  # hand travel that counts as a swipe
@@ -93,14 +99,10 @@ class Config:
     swipe_rearm_still_s: float = 0.35  # after a swipe, the way back is ignored until the hand pauses this long
     swipe_still_palms: float = 0.2  # "paused" = moved less than this
 
-    # --- zoom (index and middle apart, like a V) ---
-    zoom_step_palms: float = 0.12  # change of the finger gap that makes one zoom step
-    max_zoom_steps_per_frame: int = 3
-
     # --- on-screen pointer (grows and changes colour as the hand moves away) ---
     show_pointer_overlay: bool = True
-    pointer_min_diameter: int = 30  # pixels, hand close to the camera
-    pointer_max_diameter: int = 120  # pixels, hand far from the camera
+    pointer_min_diameter: int = 20  # pixels, hand close to the camera
+    pointer_max_diameter: int = 30  # pixels, capped while the colour gradient continues
     near_palm_size: float = 0.22  # palm size (in image heights) that counts as "close"
     far_palm_size: float = 0.05  # palm size that counts as "far"
     pointer_style_smoothing: float = 0.15  # 1.0 = instant, smaller = calmer size/colour changes
@@ -201,19 +203,21 @@ class Config:
             raise ConfigError("lock_grace_s must be >= 0")
         if not 0.0 < self.finger_curled_ratio < self.finger_extended_ratio:
             raise ConfigError("need 0 < finger_curled_ratio < finger_extended_ratio")
-        if not 0.0 < self.zoom_exit_gap < self.two_finger_together_max < self.two_finger_apart_min:
-            raise ConfigError("need 0 < zoom_exit_gap < two_finger_together_max < two_finger_apart_min")
         for name in ("posture_enter_s", "posture_exit_s", "three_finger_together_max", "scroll_notches_per_palm",
                      "scroll_axis_lock_palms", "axis_idle_reset_s", "swipe_distance_palms", "swipe_window_s",
-                     "swipe_still_palms", "zoom_step_palms"):
+                     "swipe_still_palms", "two_hand_zoom_enter_s", "two_hand_zoom_step_palms"):
             if getattr(self, name) <= 0:
                 raise ConfigError(f"{name} must be > 0")
         for name in ("scroll_deadband_palms", "swipe_cooldown_s", "swipe_rearm_still_s"):
             if getattr(self, name) < 0:
                 raise ConfigError(f"{name} must be >= 0")
+        if self.scroll_release_gap <= self.two_finger_together_max:
+            raise ConfigError("scroll_release_gap must be greater than two_finger_together_max")
+        if not 0 < self.two_hand_zoom_min_gap_palms < self.two_hand_zoom_max_gap_palms:
+            raise ConfigError("two-hand zoom gap limits must be positive and increasing")
         if self.axis_dominance < 1.0:
             raise ConfigError("axis_dominance must be >= 1")
-        if self.max_scroll_notches_per_frame < 1 or self.max_zoom_steps_per_frame < 1:
+        if self.max_scroll_notches_per_frame < 1 or self.max_two_hand_zoom_steps_per_frame < 1:
             raise ConfigError("max notches/steps per frame must be >= 1")
         if self.lock_release_s < 0:
             raise ConfigError("lock_release_s must be >= 0")
